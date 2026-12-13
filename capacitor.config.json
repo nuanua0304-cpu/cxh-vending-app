@@ -1,0 +1,8 @@
+{
+  "appId": "com.cxh.vending",
+  "appName": "CXH Vending",
+  "webDir": "www",
+  "server": {
+    "cleartext": true
+  }
+}

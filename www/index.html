@@ -1,0 +1,286 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>CXH VENDING ADMIN</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+  body { background: #0a0a0c; color: #e4e4e7; min-height: 100vh; padding-bottom: 72px; }
+  header { background: #111114; border-bottom: 1px solid #222228; padding: 16px; display: flex; justify-content: space-between; align-items: center; }
+  header h1 { font-size: 16px; font-weight: 700; letter-spacing: 0.5px; color: #ffffff; }
+  .badge { font-size: 11px; padding: 3px 8px; background: #1c1c21; border: 1px solid #2e2e36; color: #a1a1aa; }
+  .container { padding: 14px; max-width: 600px; margin: 0 auto; }
+  .card { background: #111114; border: 1px solid #222228; padding: 14px; margin-bottom: 12px; }
+  .card-title { font-size: 13px; font-weight: 600; color: #ffffff; margin-bottom: 10px; border-bottom: 1px solid #1e1e24; padding-bottom: 8px; }
+  .row { display: flex; gap: 8px; margin-bottom: 8px; }
+  input, textarea, select { width: 100%; background: #0a0a0c; border: 1px solid #2a2a32; color: #f4f4f5; padding: 10px; font-size: 13px; outline: none; }
+  input:focus, textarea:focus, select:focus { border-color: #52525b; }
+  button { background: #1f1f24; border: 1px solid #32323a; color: #f4f4f5; padding: 10px 14px; font-size: 13px; font-weight: 600; cursor: pointer; width: 100%; }
+  button:active { background: #2c2c34; }
+  .btn-ok { background: #18221b; border-color: #2c4a35; color: #a7f3d0; }
+  .btn-no { background: #261719; border-color: #4c2328; color: #fecaca; }
+  .item { background: #0d0d10; border: 1px solid #1f1f26; padding: 12px; margin-bottom: 8px; }
+  .item-head { display: flex; justify-content: space-between; font-size: 13px; font-weight: 600; color: #ffffff; margin-bottom: 4px; }
+  .item-sub { font-size: 12px; color: #a1a1aa; line-height: 1.5; }
+  nav { position: fixed; bottom: 0; left: 0; right: 0; background: #111114; border-top: 1px solid #222228; display: flex; }
+  nav button { border: none; border-right: 1px solid #222228; padding: 14px 4px; font-size: 12px; color: #71717a; background: #111114; }
+  nav button:last-child { border-right: none; }
+  nav button.active { color: #ffffff; background: #18181d; }
+  .tab { display: none; }
+  .tab.active { display: block; }
+  .stat-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 12px; }
+  .stat-box { background: #111114; border: 1px solid #222228; padding: 12px; }
+  .stat-label { font-size: 11px; color: #71717a; margin-bottom: 4px; }
+  .stat-val { font-size: 16px; font-weight: 700; color: #ffffff; }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>CXH VENDING</h1>
+  <span class="badge" id="connStatus">OFFLINE</span>
+</header>
+
+<div class="container">
+  <div id="tab-req" class="tab active">
+    <div class="stat-grid">
+      <div class="stat-box">
+        <div class="stat-label">대기 중 충전 요청</div>
+        <div class="stat-val" id="statPending">0건</div>
+      </div>
+      <div class="stat-box">
+        <div class="stat-label">등록 상품 수</div>
+        <div class="stat-val" id="statProds">0종</div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-title">충전 승인 대기 목록</div>
+      <div id="reqList"><div class="item-sub">불러오는 중...</div></div>
+    </div>
+
+    <div class="card">
+      <div class="card-title">수동 포인트 지급 / 차감</div>
+      <div class="row">
+        <input type="text" id="ptUserId" placeholder="디스코드 유저 ID">
+        <input type="number" id="ptAmount" placeholder="금액 (차감은 -입력)">
+      </div>
+      <button onclick="givePoints()">포인트 반영</button>
+    </div>
+  </div>
+
+  <div id="tab-prod" class="tab">
+    <div class="card">
+      <div class="card-title">새 상품 등록</div>
+      <div class="row"><input type="text" id="pName" placeholder="상품명"></div>
+      <div class="row"><input type="number" id="pPrice" placeholder="가격 (원)"></div>
+      <div class="row"><input type="text" id="pDesc" placeholder="상품 설명"></div>
+      <button onclick="addProduct()">상품 추가</button>
+    </div>
+
+    <div class="card">
+      <div class="card-title">재고 추가</div>
+      <div class="row"><select id="stockTarget"></select></div>
+      <div class="row"><textarea id="stockLines" rows="4" placeholder="한 줄당 재고 1개씩 입력"></textarea></div>
+      <button onclick="addStock()">재고 등록</button>
+    </div>
+
+    <div class="card">
+      <div class="card-title">등록된 상품 목록</div>
+      <div id="prodList"></div>
+    </div>
+  </div>
+
+  <div id="tab-log" class="tab">
+    <div class="card">
+      <div class="card-title">최근 판매 내역</div>
+      <div id="logList"></div>
+    </div>
+  </div>
+
+  <div id="tab-set" class="tab">
+    <div class="card">
+      <div class="card-title">봇 API 서버 연결</div>
+      <div class="row"><input type="text" id="apiUrl" placeholder="http://127.0.0.1:3001 또는 터널 URL"></div>
+      <div class="row"><input type="password" id="apiPw" placeholder="APP_PASSWORD (기본: 1234)"></div>
+      <button onclick="saveConfig()">연결 설정 저장</button>
+    </div>
+
+    <div class="card">
+      <div class="card-title">입금 계좌 안내 문구</div>
+      <div class="row"><input type="text" id="bankInput" placeholder="은행 계좌번호 예금주"></div>
+      <button onclick="updateBank()">계좌 정보 저장</button>
+    </div>
+  </div>
+</div>
+
+<nav>
+  <button class="active" onclick="switchTab('req', this)">충전승인</button>
+  <button onclick="switchTab('prod', this)">상품/재고</button>
+  <button onclick="switchTab('log', this)">판매로그</button>
+  <button onclick="switchTab('set', this)">설정</button>
+</nav>
+
+<script>
+  document.addEventListener('contextmenu', e => e.preventDefault());
+  document.addEventListener('keydown', e => {
+    if (e.key === 'F12' || (e.ctrlKey && e.shiftKey && e.key === 'I')) e.preventDefault();
+  });
+
+  let API_URL = localStorage.getItem('cxh_v_url') || 'http://127.0.0.1:3001';
+  let API_PW = localStorage.getItem('cxh_v_pw') || '1234';
+
+  document.getElementById('apiUrl').value = API_URL;
+  document.getElementById('apiPw').value = API_PW;
+
+  function switchTab(name, btn) {
+    document.querySelectorAll('.tab').forEach(el => el.classList.remove('active'));
+    document.querySelectorAll('nav button').forEach(el => el.classList.remove('active'));
+    document.getElementById('tab-' + name).classList.add('active');
+    btn.classList.add('active');
+    fetchState();
+  }
+
+  function saveConfig() {
+    API_URL = document.getElementById('apiUrl').value.trim().replace(/\/$/, '');
+    API_PW = document.getElementById('apiPw').value.trim();
+    localStorage.setItem('cxh_v_url', API_URL);
+    localStorage.setItem('cxh_v_pw', API_PW);
+    fetchState();
+  }
+
+  async function api(path, method = 'GET', body = null) {
+    const opts = {
+      method,
+      headers: { 'Content-Type': 'application/json', 'x-app-password': API_PW }
+    };
+    if (body) opts.body = JSON.stringify(body);
+    const res = await fetch(API_URL + path, opts);
+    return await res.json();
+  }
+
+  async function fetchState() {
+    const badge = document.getElementById('connStatus');
+    try {
+      const data = await api('/api/vending/state');
+      if (!data.ok) {
+        badge.textContent = 'AUTH ERR';
+        return;
+      }
+      badge.textContent = 'ONLINE';
+      document.getElementById('statPending').textContent = data.pendingRequests.length + '건';
+      document.getElementById('statProds').textContent = data.products.length + '종';
+      document.getElementById('bankInput').value = data.bankInfo || '';
+
+      const reqEl = document.getElementById('reqList');
+      if (data.pendingRequests.length === 0) {
+        reqEl.innerHTML = '<div class="item-sub">대기 중인 충전 요청이 없습니다.</div>';
+      } else {
+        reqEl.innerHTML = data.pendingRequests.map(r => `
+          <div class="item">
+            <div class="item-head">
+              <span>${r.depositor}</span>
+              <span>${Number(r.amount).toLocaleString()}원</span>
+            </div>
+            <div class="item-sub">유저: ${r.userTag || r.userId} (${r.userId})<br>시간: ${r.createdAt || '-'}</div>
+            <div class="row" style="margin-top:8px; margin-bottom:0;">
+              <button class="btn-ok" onclick="handleReq('${r.reqId}', 'APPROVE')">승인</button>
+              <button class="btn-no" onclick="handleReq('${r.reqId}', 'REJECT')">거절</button>
+            </div>
+          </div>
+        `).join('');
+      }
+
+      const sel = document.getElementById('stockTarget');
+      const prodEl = document.getElementById('prodList');
+      if (data.products.length === 0) {
+        sel.innerHTML = '<option value="">등록된 상품 없음</option>';
+        prodEl.innerHTML = '<div class="item-sub">등록된 상품이 없습니다.</div>';
+      } else {
+        sel.innerHTML = data.products.map(p => `<option value="${p.id}">${p.name} (재고: ${p.stocks.length}개)</option>`).join('');
+        prodEl.innerHTML = data.products.map(p => `
+          <div class="item">
+            <div class="item-head">
+              <span>${p.name}</span>
+              <span>${Number(p.price).toLocaleString()}원 / 재고 ${p.stocks.length}개</span>
+            </div>
+            <div class="item-sub">${p.description || '설명 없음'}</div>
+            <div style="margin-top:8px;">
+              <button class="btn-no" onclick="delProduct('${p.id}')">상품 삭제</button>
+            </div>
+          </div>
+        `).join('');
+      }
+
+      const logEl = document.getElementById('logList');
+      if (data.logs.length === 0) {
+        logEl.innerHTML = '<div class="item-sub">판매 기록이 없습니다.</div>';
+      } else {
+        logEl.innerHTML = data.logs.map(l => `
+          <div class="item">
+            <div class="item-head">
+              <span>${l.productName}</span>
+              <span>${Number(l.price).toLocaleString()}원</span>
+            </div>
+            <div class="item-sub">구매자: ${l.userTag || l.userId}<br>일시: ${l.time}</div>
+          </div>
+        `).join('');
+      }
+    } catch (e) {
+      badge.textContent = 'OFFLINE';
+    }
+  }
+
+  async function handleReq(reqId, action) {
+    await api('/api/vending/request/' + reqId, 'POST', { action });
+    fetchState();
+  }
+
+  async function givePoints() {
+    const userId = document.getElementById('ptUserId').value.trim();
+    const amount = document.getElementById('ptAmount').value.trim();
+    if (!userId || !amount) return;
+    await api('/api/vending/points', 'POST', { userId, amount });
+    document.getElementById('ptAmount').value = '';
+    fetchState();
+  }
+
+  async function addProduct() {
+    const name = document.getElementById('pName').value.trim();
+    const price = document.getElementById('pPrice').value.trim();
+    const description = document.getElementById('pDesc').value.trim();
+    if (!name || !price) return;
+    await api('/api/vending/products', 'POST', { name, price, description });
+    document.getElementById('pName').value = '';
+    document.getElementById('pPrice').value = '';
+    document.getElementById('pDesc').value = '';
+    fetchState();
+  }
+
+  async function addStock() {
+    const prodId = document.getElementById('stockTarget').value;
+    const lines = document.getElementById('stockLines').value;
+    if (!prodId || !lines.trim()) return;
+    await api('/api/vending/products/' + prodId + '/stock', 'POST', { lines });
+    document.getElementById('stockLines').value = '';
+    fetchState();
+  }
+
+  async function delProduct(prodId) {
+    await api('/api/vending/products/' + prodId, 'DELETE');
+    fetchState();
+  }
+
+  async function updateBank() {
+    const bankInfo = document.getElementById('bankInput').value.trim();
+    if (!bankInfo) return;
+    await api('/api/vending/bank', 'POST', { bankInfo });
+    fetchState();
+  }
+
+  fetchState();
+  setInterval(fetchState, 5000);
+</script>
+</body>
+</html>
